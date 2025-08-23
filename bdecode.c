@@ -37,7 +37,6 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
     vec_init(&context);
     size_t i = 0, object_idx;
     while (i < bencoded_len) {
-        printf("doing %c\n", bencoded[i]);
         switch (bencoded[i]) {
             case 'd':
                 object_idx = bdecoded_pool_add_elem(out, BENCODED_DICT);
@@ -48,9 +47,7 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 i++;
                 break;
             case 'e':
-                printf("not quite owari da\n");
                 if (vec_pop(&context) < 0) {
-                    printf("owari da\n");
                 }
                 i++;
                 break;
@@ -113,20 +110,39 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
     return 0;
 }
 
-void print_bdecoded(struct bdecoded_pool *pool)
+
+void print_bdecoded(struct bdecoded_pool *pool, size_t i)
 {
-    for (size_t i = 0; i < pool->elems; i++) {
-        switch (pool->data[i].kind) {
-            case BENCODED_NUMBER:
-                printf("num %"PRIi64"\n", pool->data[i].u.number);
-                break;
-            case BENCODED_STRING:
-                printf("str ");
-                fwrite(pool->data[i].u.string.start, 1, pool->data[i].u.string.len, stdout);
-                printf("\n");
-                break;
-            default:
-                break;
-        }
+    switch (pool->data[i].kind) {
+        case BENCODED_NUMBER:
+            printf("%"PRIi64"", pool->data[i].u.number);
+            break;
+        case BENCODED_STRING:
+            printf("\"");
+            fwrite(pool->data[i].u.string.start, 1, pool->data[i].u.string.len, stdout);
+            printf("\"");
+            break;
+        case BENCODED_LIST:
+            printf("[");
+            for (size_t j = 0; j < pool->data[i].u.list.len; j++) {
+                print_bdecoded(pool, pool->data[i].u.list.elems[j]);
+                if (j < pool->data[i].u.list.len - 1)
+                    printf(", ");
+            }
+            printf("]");
+            break;
+        case BENCODED_DICT:
+            printf("{");
+            for (size_t j = 0; j < pool->data[i].u.dictionary.len; j++) {
+                print_bdecoded(pool, pool->data[i].u.dictionary.elems[j]);
+                if (j % 2 == 0)
+                    printf(" : ");
+                else if (j < pool->data[i].u.dictionary.len - 1)
+                    printf(", ");
+            }
+            printf("}");
+            break;
+        default:
+            break;
     }
 }

@@ -27,7 +27,8 @@ int main(int argc, char **argv)
         };
         pool.data = calloc(pool.capacity, sizeof(struct bdecoded));
         bdecode(bencoded, st.st_size, &pool);
-        print_bdecoded(&pool);
+        for (size_t i = 0; i < pool.elems; i++)
+            print_bdecoded(&pool, i);
     } else {
     }
 
