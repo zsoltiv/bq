@@ -19,7 +19,7 @@ static size_t bdecoded_pool_add_elem(struct bdecoded_pool *pool, enum bencoded_t
 static void add_to_container(struct bdecoded_pool *pool, struct vec *context, size_t idx)
 {
     size_t container_idx = context->elems[context->len - 1];
-    switch (pool->data[container_idx].kind) {
+    switch (BDECODED_KIND(pool->data[container_idx].kind)) {
         case BENCODED_LIST:
             vec_push(&pool->data[container_idx].u.list, idx);
             break;
@@ -43,12 +43,14 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 vec_init(&out->data[object_idx].u.dictionary);
                 if (context.len > 0)
                     add_to_container(out, &context, object_idx);
+                else
+                    out->data[object_idx].kind |= BENCODED_TOPLEVEL;
                 vec_push(&context, object_idx);
                 i++;
                 break;
             case 'e':
-                if (vec_pop(&context) < 0) {
-                }
+                if (context.len > 0)
+                    (void) vec_pop(&context);
                 i++;
                 break;
             case 'i':
@@ -58,6 +60,8 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 }
                 if (context.len > 0)
                     add_to_container(out, &context, object_idx);
+                else
+                    out->data[object_idx].kind |= BENCODED_TOPLEVEL;
                 while (i < bencoded_len && bencoded[i] != 'e')
                     i++;
                 i++;
@@ -67,6 +71,8 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 vec_init(&out->data[object_idx].u.list);
                 if (context.len > 0)
                     add_to_container(out, &context, object_idx);
+                else
+                    out->data[object_idx].kind |= BENCODED_TOPLEVEL;
                 vec_push(&context, object_idx);
                 i++;
                 break;
@@ -97,6 +103,8 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 out->data[object_idx].u.string.start = &bencoded[i];
                 if (context.len > 0)
                     add_to_container(out, &context, object_idx);
+                else
+                    out->data[object_idx].kind |= BENCODED_TOPLEVEL;
                 i += out->data[object_idx].u.string.len;
                 break;
             default:
@@ -113,7 +121,8 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
 
 void print_bdecoded(struct bdecoded_pool *pool, size_t i)
 {
-    switch (pool->data[i].kind) {
+    // ignore BENCODED_TOPLEVEL bit
+    switch (BDECODED_KIND(pool->data[i].kind)) {
         case BENCODED_NUMBER:
             printf("%"PRIi64"", pool->data[i].u.number);
             break;

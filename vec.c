@@ -10,7 +10,6 @@ void vec_push(struct vec *v, size_t val)
         v->capacity *= 2;
         v->elems = realloc(v->elems, v->capacity * sizeof(size_t));
     }
-    //printf("v->len=%lu\n", v->len);
     v->elems[v->len++] = val;
 }
 int vec_pop(struct vec *v)

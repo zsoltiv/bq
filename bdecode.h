@@ -7,11 +7,15 @@
 #include "vec.h"
 
 enum bencoded_type {
-    BENCODED_DICT,
-    BENCODED_LIST,
-    BENCODED_STRING,
-    BENCODED_NUMBER,
+    BENCODED_DICT = 1 << 0,
+    BENCODED_LIST = 1 << 1,
+    BENCODED_STRING = 1 << 2,
+    BENCODED_NUMBER = 1 << 3,
+    // we only print top-level objects
+    BENCODED_TOPLEVEL = 1 << 4,
 };
+
+#define BDECODED_KIND(x) ((x) & (~BENCODED_TOPLEVEL))
 
 struct bdecoded {
     union {
