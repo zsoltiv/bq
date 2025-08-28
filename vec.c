@@ -12,6 +12,7 @@ void vec_push(struct vec *v, size_t val)
     }
     v->elems[v->len++] = val;
 }
+
 int vec_pop(struct vec *v)
 {
     v->len--;
@@ -19,6 +20,17 @@ int vec_pop(struct vec *v)
         return -1;
     else
         return 0;
+}
+
+int vec_remove(struct vec *v, size_t i)
+{
+    if (v->len == 0)
+        return -1;
+    else {
+        v->elems[i] = v->elems[v->len - 1];
+        v->len--;
+        return 0;
+    }
 }
 
 void vec_init(struct vec *v)

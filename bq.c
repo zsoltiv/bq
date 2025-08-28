@@ -1,10 +1,10 @@
-#include <getopt.h>
 #include <stdlib.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "bdecode.h"
+#include "filter.h"
 
 int main(int argc, char **argv)
 {
@@ -32,6 +32,14 @@ int main(int argc, char **argv)
                 print_bdecoded(&pool, i);
             }
         }
+        struct filter_pool fp = {
+            .capacity = 10,
+            .len = 0,
+            .filters = NULL,
+        };
+        filter_pool_init(&fp);
+        filter_string_parse(&fp, ".\"announce-list\"");
+        filter_run(&fp, &pool);
     } else {
     }
 
