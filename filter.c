@@ -65,14 +65,14 @@ int filter_string_parse(struct filter_pool *pool, const char *filter_string)
                         case '8':
                             /* fallthrough */
                         case '9': {
-                            printf("FILTER_INDEX processing\n");
+                            //printf("FILTER_INDEX processing\n");
                             errno = 0;
                             int64_t val = strtoll(&filter_string[i + 1], NULL, 10);
                             if (errno) {
                                 fprintf(stderr, "Illegal index in filter string\n");
                                 return -1;
                             }
-                            printf("val=%ld\n", val);
+                            //printf("val=%ld\n", val);
                             filter_pool_push(pool, FILTER_INDEX, (void *)val);
                             while (i < filter_string_len && filter_string[i] != ']')
                                 i++;
@@ -90,7 +90,7 @@ int filter_string_parse(struct filter_pool *pool, const char *filter_string)
                 }
                 break;
             case '"': {
-                printf("FILTER_KEY processing\n");
+                //printf("FILTER_KEY processing\n");
                 size_t keylen = i + 1;
                 bool escaped = false;
                 while (keylen < filter_string_len && !escaped && filter_string[keylen] != '"') {
@@ -121,8 +121,10 @@ int filter_string_parse(struct filter_pool *pool, const char *filter_string)
         }
     }
 
-    if (pool->len < 1 || FILTER_KIND(pool->filters[0].kind) != FILTER_IDENTITY)
+    if (pool->len < 1 || FILTER_KIND(pool->filters[0].kind) != FILTER_IDENTITY) {
+        fprintf(stderr, "Illegal filter string: %s\n", filter_string);
         return -1;
+    }
 
     return 0;
 }
@@ -152,7 +154,8 @@ static void print_filter_chain(struct filter_pool *filter_chain)
 // TODO make sure filter chain starts with FILTER_IDENTITY, and enforce syntax
 void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded)
 {
-    print_filter_chain(filter_chain);
+    //print_filter_chain(filter_chain);
+
     // this stores indices of `bdecoded->data`
     struct vec stack = {
         .capacity = 100,
@@ -161,8 +164,10 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
     };
     vec_init(&stack);
     for (size_t i = 0; i < bdecoded->elems; i++)
-        if (bdecoded->data[i].kind & BENCODED_TOPLEVEL)
+        if (bdecoded->data[i].kind & BENCODED_TOPLEVEL) {
+            //printf("pushin toplevel\n");
             vec_push(&stack, i);
+        }
     if (stack.len == 0) {
         fprintf(stderr, "No data to run the filter chain on\n");
         return;
@@ -170,32 +175,34 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
 
     // this stores indices of `stack.elems` array, to mark the beginnings
     // of each filter's stack
-    struct vec stack_frame_starts = {
+    struct vec stack_frames = {
         .capacity = 100,
         .len = 0,
         .elems = NULL,
     };
-    vec_init(&stack_frame_starts);
-    vec_push(&stack_frame_starts, 0);
+    vec_init(&stack_frames);
+    vec_push(&stack_frames, 0);
 
     for (size_t i = 0; i < filter_chain->len; i++) {
         struct filter *f = &filter_chain->filters[i];
         size_t stack_frame_start = stack.len;
         size_t prev_frame_start = 0;
-        if (stack_frame_starts.len >= 2)
-            prev_frame_start = stack_frame_starts.elems[stack_frame_starts.len - 2];
-        vec_push(&stack_frame_starts, stack_frame_start);
+        if (stack_frames.len > 0) {
+            prev_frame_start = stack_frames.elems[stack_frames.len - 1];
+        }
         switch (FILTER_KIND(f->kind)) {
             case FILTER_IDENTITY:
                 break;
             case FILTER_LIST_ITERATOR:
+                vec_push(&stack_frames, stack_frame_start);
                 break;
             case FILTER_KEY: {
+                vec_push(&stack_frames, stack_frame_start);
                 const char *key = f->arg;
                 const size_t keylen = strlen(f->arg);
                 bool found_key = false;
 
-                for (size_t j = prev_frame_start; j < stack.len; j++) {
+                for (size_t j = prev_frame_start; j < stack_frame_start; j++) {
                     struct bdecoded *b = &bdecoded->data[stack.elems[j]];
                     if (BDECODED_KIND(b->kind) != BENCODED_DICT)
                         continue;
@@ -204,7 +211,9 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
                         if (BDECODED_KIND(e->kind) == BENCODED_STRING &&
                             e->u.string.len == keylen &&
                             memcmp(e->u.string.start, key, keylen) == 0) {
+                            //printf("pushin key\n");
                             vec_push(&stack, b->u.dictionary.elems[k + 1]);
+                            //print_bdecoded(bdecoded, b->u.dictionary.elems[k + 1]);
                             break;
                         }
                     }
@@ -212,16 +221,19 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
                 break;
             }
             case FILTER_INDEX: {
+                vec_push(&stack_frames, stack_frame_start);
                 int64_t idx = (int64_t)f->arg;
 
-                for (size_t j = prev_frame_start; j < stack.len; j++) {
+                for (size_t j = prev_frame_start; j < stack_frame_start; j++) {
                     struct bdecoded *b = &bdecoded->data[stack.elems[j]];
                     if (BDECODED_KIND(b->kind) != BENCODED_LIST)
                         continue;
                     if (idx < 0 && b->u.list.len > abs(idx)) {
+                        //printf("pushin' negative\n");
                         size_t len = b->u.list.len;
                         vec_push(&stack, b->u.list.elems[len + idx]);
                     } else if (idx < b->u.list.len) {
+                        //printf("pushin' positive\n");
                         vec_push(&stack, b->u.list.elems[idx]);
                     }
                 }
@@ -230,7 +242,7 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
         }
     }
 
-    for (size_t i = stack_frame_starts.elems[stack_frame_starts.len - 1]; i < stack.len; i++) {
+    for (size_t i = stack_frames.elems[stack_frames.len - 1]; i < stack.len; i++) {
         print_bdecoded(bdecoded, stack.elems[i]);
     }
 }
