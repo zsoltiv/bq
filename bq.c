@@ -38,7 +38,7 @@ int main(int argc, char **argv)
             .filters = NULL,
         };
         filter_pool_init(&fp);
-        filter_string_parse(&fp, ".\"announce-list\"");
+        filter_string_parse(&fp, ".\"announce-list\"[0]");
         filter_run(&fp, &pool);
     } else {
     }

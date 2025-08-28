@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <errno.h>
+#include <tgmath.h>
 
 #include "bdecode.h"
 #include "vec.h"
@@ -42,6 +44,7 @@ int filter_string_parse(struct filter_pool *pool, const char *filter_string)
                     switch (filter_string[i + 1]) {
                         case ']':
                             filter_pool_push(pool, FILTER_LIST_ITERATOR, NULL);
+                            i += 2;
                             break;
                         case '0':
                             /* fallthrough */
@@ -61,11 +64,29 @@ int filter_string_parse(struct filter_pool *pool, const char *filter_string)
                             /* fallthrough */
                         case '8':
                             /* fallthrough */
-                        case '9':
+                        case '9': {
+                            printf("FILTER_INDEX processing\n");
+                            errno = 0;
+                            int64_t val = strtoll(&filter_string[i + 1], NULL, 10);
+                            if (errno) {
+                                fprintf(stderr, "Illegal index in filter string\n");
+                                return -1;
+                            }
+                            printf("val=%ld\n", val);
+                            filter_pool_push(pool, FILTER_INDEX, (void *)val);
+                            while (i < filter_string_len && filter_string[i] != ']')
+                                i++;
+                            if (filter_string[i] != ']') {
+                                fprintf(stderr, "Unclosed bracket at the end of the filter string: %s\n", filter_string);
+                                return -1;
+                            }
+                            i++;
                             break;
+                        }
                     }
                 } else {
                     fprintf(stderr, "Unclosed bracket at the end of the filter string: %s\n", filter_string);
+                    return -1;
                 }
                 break;
             case '"': {
@@ -117,6 +138,9 @@ static void print_filter_chain(struct filter_pool *filter_chain)
                 break;
             case FILTER_KEY:
                 printf("\tFILTER_KEY\t%s\n", (const char *)f->arg);
+                break;
+            case FILTER_INDEX:
+                printf("\tFILTER_INDEX\t%ld\n", (int64_t)f->arg);
                 break;
             default:
                 printf("\tUNIMPLEMENTED\n");
@@ -171,7 +195,7 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
                 const size_t keylen = strlen(f->arg);
                 bool found_key = false;
 
-                for (size_t j = stack.elems[prev_frame_start]; j < stack.len; j++) {
+                for (size_t j = prev_frame_start; j < stack.len; j++) {
                     struct bdecoded *b = &bdecoded->data[stack.elems[j]];
                     if (BDECODED_KIND(b->kind) != BENCODED_DICT)
                         continue;
@@ -183,6 +207,22 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
                             vec_push(&stack, b->u.dictionary.elems[k + 1]);
                             break;
                         }
+                    }
+                }
+                break;
+            }
+            case FILTER_INDEX: {
+                int64_t idx = (int64_t)f->arg;
+
+                for (size_t j = prev_frame_start; j < stack.len; j++) {
+                    struct bdecoded *b = &bdecoded->data[stack.elems[j]];
+                    if (BDECODED_KIND(b->kind) != BENCODED_LIST)
+                        continue;
+                    if (idx < 0 && b->u.list.len > abs(idx)) {
+                        size_t len = b->u.list.len;
+                        vec_push(&stack, b->u.list.elems[len + idx]);
+                    } else if (idx < b->u.list.len) {
+                        vec_push(&stack, b->u.list.elems[idx]);
                     }
                 }
                 break;
