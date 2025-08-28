@@ -108,7 +108,7 @@ int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bde
                 i += out->data[object_idx].u.string.len;
                 break;
             default:
-                fprintf(stderr, "Not supposed to happen\n");
+                fprintf(stderr, "Not supposed to happen %x\n", bencoded[i]);
                 exit(1);
                 break;
         }
@@ -124,12 +124,12 @@ void print_bdecoded(struct bdecoded_pool *pool, size_t i)
     // ignore BENCODED_TOPLEVEL bit
     switch (BDECODED_KIND(pool->data[i].kind)) {
         case BENCODED_NUMBER:
-            printf("%"PRIi64"", pool->data[i].u.number);
+            printf("%"PRIi64"\n", pool->data[i].u.number);
             break;
         case BENCODED_STRING:
             printf("\"");
             fwrite(pool->data[i].u.string.start, 1, pool->data[i].u.string.len, stdout);
-            printf("\"");
+            printf("\"\n");
             break;
         case BENCODED_LIST:
             printf("[");
@@ -138,7 +138,7 @@ void print_bdecoded(struct bdecoded_pool *pool, size_t i)
                 if (j < pool->data[i].u.list.len - 1)
                     printf(", ");
             }
-            printf("]");
+            printf("]\n");
             break;
         case BENCODED_DICT:
             printf("{");
@@ -149,7 +149,7 @@ void print_bdecoded(struct bdecoded_pool *pool, size_t i)
                 else if (j < pool->data[i].u.dictionary.len - 1)
                     printf(", ");
             }
-            printf("}");
+            printf("}\n");
             break;
         default:
             break;
