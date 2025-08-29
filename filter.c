@@ -243,6 +243,6 @@ void filter_run(struct filter_pool *filter_chain, struct bdecoded_pool *bdecoded
     }
 
     for (size_t i = stack_frames.elems[stack_frames.len - 1]; i < stack.len; i++) {
-        print_bdecoded(bdecoded, stack.elems[i]);
+        print_bdecoded(bdecoded, stack.elems[i], 0);
     }
 }

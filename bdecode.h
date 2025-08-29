@@ -37,6 +37,6 @@ struct bdecoded_pool {
 };
 
 int bdecode(const char *restrict bencoded, const size_t bencoded_len, struct bdecoded_pool *out);
-void print_bdecoded(struct bdecoded_pool *pool, size_t i);
+void print_bdecoded(const struct bdecoded_pool *pool, const size_t i, const unsigned depth);
 
 #endif
